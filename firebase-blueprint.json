@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user account and RBAC role mapping for Maharudra FPO.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "Display name from Google Sign-In or profile." },
+        "email": { "type": "string", "description": "Verified email address." },
+        "role": { "type": "string", "enum": ["farmer", "admin"], "description": "Access role." },
+        "preferredLang": { "type": "string", "enum": ["mr", "en"], "description": "Preferred UI language (Marathi or English)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "role", "preferredLang", "createdAt", "updatedAt"]
+    },
+    "MemberProfile": {
+      "title": "MemberProfile",
+      "description": "Farmer member registration, KYC approval status, and share capital ledger totals.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "memberNumber": { "type": "string", "description": "Assigned FPO member number (e.g. MRF-00125)." },
+        "fullName": { "type": "string", "description": "Farmer full name." },
+        "mobile": { "type": "string", "description": "10-digit mobile number." },
+        "village": { "type": "string", "description": "Village name." },
+        "taluka": { "type": "string", "description": "Taluka name." },
+        "district": { "type": "string", "description": "District name." },
+        "aadhaarLast4": { "type": "string", "description": "Last 4 digits of Aadhaar for KYC." },
+        "landAcres": { "type": "number", "description": "Agricultural land holding in acres." },
+        "totalShares": { "type": "integer", "description": "Total approved shares held." },
+        "totalInvestedAmount": { "type": "integer", "description": "Total approved share capital in INR." },
+        "kycStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"], "description": "Farmer registration approval status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "memberNumber", "fullName", "mobile", "village", "landAcres", "totalShares", "totalInvestedAmount", "kycStatus", "createdAt", "updatedAt"]
+    },
+    "CompanySettings": {
+      "title": "CompanySettings",
+      "description": "Global Maharudra FPO share capital policy including ₹100 face value and minimum share purchase rule.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "description": "Official FPO legal name." },
+        "sharePrice": { "type": "integer", "description": "Face value per share in INR (default 100)." },
+        "minShares": { "type": "integer", "enum": [1, 5, 10, 20, 50], "description": "Minimum shares required per purchase." },
+        "registrationNo": { "type": "string", "description": "CIN / FPO registration number." },
+        "helplinePhone": { "type": "string", "description": "Official FPO helpline." },
+        "supportEmail": { "type": "string", "description": "Official FPO email." },
+        "officeAddress": { "type": "string", "description": "Registered office address." },
+        "updatedBy": { "type": "string", "description": "Admin UID who last updated settings." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["companyName", "sharePrice", "minShares", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "ShareTransaction": {
+      "title": "ShareTransaction",
+      "description": "Share purchase request, payment verification, receipt number, and digital share certificate record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Farmer Firebase Auth UID." },
+        "memberName": { "type": "string", "description": "Member full name at transaction time." },
+        "memberNumber": { "type": "string", "description": "Member number." },
+        "sharesCount": { "type": "integer", "description": "Number of shares purchased." },
+        "sharePrice": { "type": "integer", "description": "Face value per share (100)." },
+        "totalAmount": { "type": "integer", "description": "Total amount = sharesCount * sharePrice." },
+        "paymentMode": { "type": "string", "enum": ["UPI", "BANK_TRANSFER", "CASH_RECEIPT"], "description": "Mode of payment." },
+        "utrReference": { "type": "string", "description": "UTR / transaction / receipt reference number." },
+        "receiptNumber": { "type": "string", "description": "Issued digital payment receipt number." },
+        "certificateNumber": { "type": "string", "description": "Issued digital share certificate number." },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"], "description": "Admin payment verification status." },
+        "remarks": { "type": "string", "description": "Admin verification remarks." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "memberName", "memberNumber", "sharesCount", "sharePrice", "totalAmount", "paymentMode", "utrReference", "receiptNumber", "certificateNumber", "status", "createdAt", "updatedAt"]
+    },
+    "AgriProject": {
+      "title": "AgriProject",
+      "description": "Agriculture business and investment project operated by Maharudra FPO.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string", "description": "Project title in English." },
+        "titleMr": { "type": "string", "description": "Project title in Marathi." },
+        "category": { "type": "string", "description": "Category key (SEEDS, TRADING, WAREHOUSE, PROCESSING, ORGANIC)." },
+        "descriptionEn": { "type": "string", "description": "English description." },
+        "descriptionMr": { "type": "string", "description": "Marathi description." },
+        "targetAmount": { "type": "integer", "description": "Funding target in INR." },
+        "raisedAmount": { "type": "integer", "description": "Verified raised funding in INR." },
+        "minInvestment": { "type": "integer", "description": "Minimum participation amount in INR." },
+        "expectedReturnLabel": { "type": "string", "description": "Expected dividend / benefit note." },
+        "utilizationSummary": { "type": "string", "description": "Fund utilization summary." },
+        "status": { "type": "string", "enum": ["ACTIVE", "COMPLETED", "UPCOMING"], "description": "Project status." },
+        "published": { "type": "boolean", "description": "Whether project is published to members." },
+        "createdBy": { "type": "string", "description": "Admin UID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["titleEn", "titleMr", "category", "descriptionEn", "descriptionMr", "targetAmount", "raisedAmount", "minInvestment", "status", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ProjectTransaction": {
+      "title": "ProjectTransaction",
+      "description": "Project-level investment, revenue, or expense ledger entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Farmer or Admin UID." },
+        "projectId": { "type": "string", "description": "Target AgriProject document ID." },
+        "projectTitle": { "type": "string", "description": "Project title snapshot." },
+        "memberName": { "type": "string", "description": "Member or actor name." },
+        "txType": { "type": "string", "enum": ["INVESTMENT", "EXPENSE", "REVENUE"], "description": "Ledger entry type." },
+        "amount": { "type": "integer", "description": "Amount in INR." },
+        "paymentRef": { "type": "string", "description": "Payment reference or voucher number." },
+        "notes": { "type": "string", "description": "Transaction description." },
+        "status": { "type": "string", "enum": ["PENDING", "VERIFIED", "REJECTED"], "description": "Verification status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "projectId", "projectTitle", "memberName", "txType", "amount", "paymentRef", "status", "createdAt", "updatedAt"]
+    },
+    "GrievanceTicket": {
+      "title": "GrievanceTicket",
+      "description": "Farmer grievance, query, or support ticket.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Farmer UID." },
+        "memberName": { "type": "string", "description": "Farmer name." },
+        "subject": { "type": "string", "description": "Ticket subject." },
+        "message": { "type": "string", "description": "Detailed message." },
+        "category": { "type": "string", "description": "Issue category." },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED"], "description": "Ticket resolution status." },
+        "adminReply": { "type": "string", "description": "Admin response." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "memberName", "subject", "message", "category", "status", "adminReply", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable activity and approval audit trail.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "description": "UID of actor." },
+        "actorName": { "type": "string", "description": "Display name of actor." },
+        "action": { "type": "string", "description": "Action code." },
+        "entityType": { "type": "string", "description": "Entity type affected." },
+        "entityId": { "type": "string", "description": "Entity document ID." },
+        "summary": { "type": "string", "description": "Human-readable audit summary." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." }
+      },
+      "required": ["actorUid", "actorName", "action", "entityType", "entityId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User accounts and roles keyed by Firebase Auth UID."
+    },
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/MemberProfile" },
+      "description": "Farmer member profiles and share capital totals keyed by UID."
+    },
+    "/companySettings/{settingId}": {
+      "schema": { "$ref": "#/entities/CompanySettings" },
+      "description": "Company share value (₹100) and minimum share purchase policy."
+    },
+    "/shareTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/ShareTransaction" },
+      "description": "Share purchase requests, receipts, and certificate records."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/AgriProject" },
+      "description": "FPO agricultural business and investment projects."
+    },
+    "/projectTransactions/{ptxId}": {
+      "schema": { "$ref": "#/entities/ProjectTransaction" },
+      "description": "Project investment and income/expense ledger entries."
+    },
+    "/grievances/{ticketId}": {
+      "schema": { "$ref": "#/entities/GrievanceTicket" },
+      "description": "Farmer support inquiries and grievances."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable financial and approval audit logs."
+    }
+  }
+}

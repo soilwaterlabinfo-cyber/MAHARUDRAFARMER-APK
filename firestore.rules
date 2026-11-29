@@ -1,0 +1,395 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             'email' in request.auth.token &&
+             request.auth.token.email == 'soilwaterlab.info@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+             data.role in ['farmer', 'admin'] &&
+             data.preferredLang in ['mr', 'en'];
+    }
+
+    function isValidMember(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.memberNumber is string && data.memberNumber.size() <= 32 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+             data.mobile is string && data.mobile.size() >= 10 && data.mobile.size() <= 15 &&
+             data.village is string && data.village.size() >= 2 && data.village.size() <= 100 &&
+             (!('taluka' in data) || (data.taluka is string && data.taluka.size() <= 100)) &&
+             (!('district' in data) || (data.district is string && data.district.size() <= 100)) &&
+             (!('aadhaarLast4' in data) || (data.aadhaarLast4 is string && data.aadhaarLast4.size() <= 4)) &&
+             data.landAcres is number && data.landAcres >= 0 && data.landAcres <= 10000 &&
+             data.totalShares is int && data.totalShares >= 0 && data.totalShares <= 1000000 &&
+             data.totalInvestedAmount is int && data.totalInvestedAmount >= 0 && data.totalInvestedAmount <= 1000000000 &&
+             data.kycStatus in ['PENDING', 'APPROVED', 'REJECTED'];
+    }
+
+    function isValidCompanySettings(data) {
+      return data.companyName is string && data.companyName.size() >= 3 && data.companyName.size() <= 150 &&
+             data.sharePrice is int && data.sharePrice >= 10 && data.sharePrice <= 10000 &&
+             data.minShares in [1, 5, 10, 20, 50] &&
+             (!('registrationNo' in data) || (data.registrationNo is string && data.registrationNo.size() <= 64)) &&
+             (!('helplinePhone' in data) || (data.helplinePhone is string && data.helplinePhone.size() <= 20)) &&
+             (!('supportEmail' in data) || (data.supportEmail is string && data.supportEmail.size() <= 120)) &&
+             (!('officeAddress' in data) || (data.officeAddress is string && data.officeAddress.size() <= 250)) &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128;
+    }
+
+    function isValidShareTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 120 &&
+             data.memberNumber is string && data.memberNumber.size() <= 32 &&
+             data.sharesCount is int && data.sharesCount >= 1 && data.sharesCount <= 100000 &&
+             data.sharePrice is int && data.sharePrice >= 10 && data.sharePrice <= 10000 &&
+             data.totalAmount is int && data.totalAmount == data.sharesCount * data.sharePrice &&
+             data.paymentMode in ['UPI', 'BANK_TRANSFER', 'CASH_RECEIPT'] &&
+             data.utrReference is string && data.utrReference.size() >= 2 && data.utrReference.size() <= 64 &&
+             data.receiptNumber is string && data.receiptNumber.size() <= 40 &&
+             data.certificateNumber is string && data.certificateNumber.size() <= 40 &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             (!('remarks' in data) || (data.remarks is string && data.remarks.size() <= 250));
+    }
+
+    function isValidProject(data) {
+      return data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 120 &&
+             data.titleMr is string && data.titleMr.size() >= 2 && data.titleMr.size() <= 120 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 40 &&
+             data.descriptionEn is string && data.descriptionEn.size() >= 2 && data.descriptionEn.size() <= 600 &&
+             data.descriptionMr is string && data.descriptionMr.size() >= 2 && data.descriptionMr.size() <= 600 &&
+             data.targetAmount is int && data.targetAmount >= 1000 && data.targetAmount <= 1000000000 &&
+             data.raisedAmount is int && data.raisedAmount >= 0 && data.raisedAmount <= 1000000000 &&
+             data.minInvestment is int && data.minInvestment >= 100 && data.minInvestment <= 10000000 &&
+             (!('expectedReturnLabel' in data) || (data.expectedReturnLabel is string && data.expectedReturnLabel.size() <= 100)) &&
+             (!('utilizationSummary' in data) || (data.utilizationSummary is string && data.utilizationSummary.size() <= 300)) &&
+             data.status in ['ACTIVE', 'COMPLETED', 'UPCOMING'] &&
+             data.published is bool &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+    }
+
+    function isValidProjectTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128 &&
+             data.projectTitle is string && data.projectTitle.size() >= 2 && data.projectTitle.size() <= 150 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 120 &&
+             data.txType in ['INVESTMENT', 'EXPENSE', 'REVENUE'] &&
+             data.amount is int && data.amount >= 100 && data.amount <= 100000000 &&
+             data.paymentRef is string && data.paymentRef.size() >= 2 && data.paymentRef.size() <= 64 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             data.status in ['PENDING', 'VERIFIED', 'REJECTED'];
+    }
+
+    function isValidGrievance(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 120 &&
+             data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 120 &&
+             data.message is string && data.message.size() >= 5 && data.message.size() <= 800 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 50 &&
+             data.status in ['OPEN', 'RESOLVED'] &&
+             data.adminReply is string && data.adminReply.size() <= 500;
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120 &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 60 &&
+             data.entityType is string && data.entityType.size() >= 2 && data.entityType.size() <= 60 &&
+             data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 300;
+    }
+
+    // --- Collection Rules ---
+
+    // Trusted Admin Registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isBootstrappedAdmin() && isValidId(adminUid);
+    }
+
+    // Users (Auth & Role Profiles)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'preferredLang', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'role', 'preferredLang', 'createdAt', 'updatedAt']) &&
+                       isValidUser(incoming()) &&
+                       (incoming().role == 'farmer' || (incoming().role == 'admin' && isAdmin())) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isValidId(userId) &&
+                       isSignedIn() &&
+                       isValidUser(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         isAdmin() ||
+                         (
+                           isOwner(userId) &&
+                           incoming().role == existing().role &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'preferredLang', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Members (Farmer KYC & Share Capital Summary)
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && (isOwner(memberId) || (isSignedIn() && existing().userId == request.auth.uid) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(memberId) &&
+                       isOwner(memberId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'memberNumber', 'fullName', 'mobile', 'village', 'landAcres', 'totalShares', 'totalInvestedAmount', 'kycStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'memberNumber', 'fullName', 'mobile', 'village', 'taluka', 'district', 'aadhaarLast4', 'landAcres', 'totalShares', 'totalInvestedAmount', 'kycStatus', 'createdAt', 'updatedAt']) &&
+                       isValidMember(incoming()) &&
+                       incoming().kycStatus == 'PENDING' &&
+                       incoming().totalShares == 0 &&
+                       incoming().totalInvestedAmount == 0 &&
+                       incoming().memberNumber == '' &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isValidId(memberId) &&
+                       isSignedIn() &&
+                       isValidMember(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'memberNumber', 'fullName', 'mobile', 'village', 'taluka', 'district',
+                             'aadhaarLast4', 'landAcres', 'totalShares', 'totalInvestedAmount', 'kycStatus', 'updatedAt'
+                           ])
+                         ) ||
+                         (
+                           isOwner(memberId) &&
+                           incoming().kycStatus == existing().kycStatus &&
+                           incoming().totalShares == existing().totalShares &&
+                           incoming().totalInvestedAmount == existing().totalInvestedAmount &&
+                           incoming().memberNumber == existing().memberNumber &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'fullName', 'mobile', 'village', 'taluka', 'district', 'aadhaarLast4', 'landAcres', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    // Company Settings (₹100 Share Value & Minimum Shares Policy)
+    match /companySettings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(settingId) &&
+                       isAdmin() &&
+                       incoming().keys().hasAll(['companyName', 'sharePrice', 'minShares', 'updatedBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['companyName', 'sharePrice', 'minShares', 'registrationNo', 'helplinePhone', 'supportEmail', 'officeAddress', 'updatedBy', 'createdAt', 'updatedAt']) &&
+                       isValidCompanySettings(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isValidId(settingId) &&
+                       isAdmin() &&
+                       isValidCompanySettings(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'companyName', 'sharePrice', 'minShares', 'registrationNo', 'helplinePhone',
+                         'supportEmail', 'officeAddress', 'updatedBy', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    // Share Transactions (Share Purchase Requests, Payment Receipts, Certificates)
+    match /shareTransactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(txId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'memberName', 'memberNumber', 'sharesCount', 'sharePrice', 'totalAmount', 'paymentMode', 'utrReference', 'receiptNumber', 'certificateNumber', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'memberName', 'memberNumber', 'sharesCount', 'sharePrice', 'totalAmount', 'paymentMode', 'utrReference', 'receiptNumber', 'certificateNumber', 'status', 'remarks', 'createdAt', 'updatedAt']) &&
+                       isValidShareTransaction(incoming()) &&
+                       incoming().status == 'PENDING' &&
+                       incoming().receiptNumber == '' &&
+                       incoming().certificateNumber == '' &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isValidId(txId) &&
+                       isAdmin() &&
+                       isValidShareTransaction(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().sharesCount == existing().sharesCount &&
+                       incoming().sharePrice == existing().sharePrice &&
+                       incoming().totalAmount == existing().totalAmount &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (existing().status == 'PENDING' || isBootstrappedAdmin()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'receiptNumber', 'certificateNumber', 'memberNumber', 'remarks', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(txId);
+    }
+
+    // Agri Business Projects
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.published == true);
+
+      allow create: if isValidId(projectId) &&
+                       isAdmin() &&
+                       incoming().keys().hasAll(['titleEn', 'titleMr', 'category', 'descriptionEn', 'descriptionMr', 'targetAmount', 'raisedAmount', 'minInvestment', 'status', 'published', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['titleEn', 'titleMr', 'category', 'descriptionEn', 'descriptionMr', 'targetAmount', 'raisedAmount', 'minInvestment', 'expectedReturnLabel', 'utilizationSummary', 'status', 'published', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       isValidProject(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isValidId(projectId) &&
+                       isAdmin() &&
+                       isValidProject(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'titleEn', 'titleMr', 'category', 'descriptionEn', 'descriptionMr', 'targetAmount',
+                         'raisedAmount', 'minInvestment', 'expectedReturnLabel', 'utilizationSummary',
+                         'status', 'published', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // Project Transactions (Member Investments & FPO Income/Expense)
+    match /projectTransactions/{ptxId} {
+      allow get: if isValidId(ptxId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(ptxId) &&
+                       isSignedIn() &&
+                       incoming().keys().hasAll(['userId', 'projectId', 'projectTitle', 'memberName', 'txType', 'amount', 'paymentRef', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'projectId', 'projectTitle', 'memberName', 'txType', 'amount', 'paymentRef', 'notes', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidProjectTransaction(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       exists(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
+                       (
+                         isAdmin() ||
+                         (
+                           incoming().userId == request.auth.uid &&
+                           incoming().txType == 'INVESTMENT' &&
+                           incoming().status == 'PENDING'
+                         )
+                       );
+
+      allow update: if isValidId(ptxId) &&
+                       isAdmin() &&
+                       isValidProjectTransaction(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().projectId == existing().projectId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (existing().status == 'PENDING' || isBootstrappedAdmin()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(ptxId);
+    }
+
+    // Grievances & Support Tickets
+    match /grievances/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isValidId(ticketId) &&
+                       isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'memberName', 'subject', 'message', 'category', 'status', 'adminReply', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'memberName', 'subject', 'message', 'category', 'status', 'adminReply', 'createdAt', 'updatedAt']) &&
+                       isValidGrievance(incoming()) &&
+                       incoming().status == 'OPEN' &&
+                       incoming().adminReply == '' &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isValidId(ticketId) &&
+                       isAdmin() &&
+                       isValidGrievance(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminReply', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    // Immutable Audit Logs
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(logId) &&
+                       isSignedIn() &&
+                       incoming().actorUid == request.auth.uid &&
+                       incoming().keys().hasAll(['actorUid', 'actorName', 'action', 'entityType', 'entityId', 'summary', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorUid', 'actorName', 'action', 'entityType', 'entityId', 'summary', 'createdAt']) &&
+                       isValidAuditLog(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+
+      allow update, delete: if false;
+    }
+  }
+}

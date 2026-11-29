@@ -2,5 +2,7 @@
   "name": "Maharudra FPO",
   "description": "Farmer Share Capital, Digital Share Certificates, and Agriculture Project Investment Management Platform for Maharudra Farmer Producer Company Limited.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

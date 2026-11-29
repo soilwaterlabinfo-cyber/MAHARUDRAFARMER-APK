@@ -80,6 +80,7 @@ class FpoRepository(
                 val role = if (isBootstrappedAdmin(user)) "admin" else "farmer"
                 val displayName = user.displayName?.takeIf { it.isNotBlank() }
                     ?: user.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
+                    ?: user.phoneNumber?.takeIf { it.isNotBlank() }
                     ?: "Farmer Member"
                 val payload = mapOf(
                     "userId" to uid,

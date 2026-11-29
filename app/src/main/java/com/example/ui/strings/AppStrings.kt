@@ -64,6 +64,15 @@ data class FpoStrings(
     val submitGrievance: String,
     val signInTitle: String,
     val signInSubtitle: String,
+    val mobileLoginTitle: String,
+    val enterMobileHint: String,
+    val sendOtpLabel: String,
+    val verifyOtpTitle: String,
+    val enterOtpHint: String,
+    val verifyOtpLabel: String,
+    val resendOtpLabel: String,
+    val changeNumberLabel: String,
+    val orDividerLabel: String,
     val signInWithGoogle: String,
     val signOutLabel: String
 )
@@ -124,6 +133,15 @@ fun stringsFor(lang: AppLang): FpoStrings = when (lang) {
         submitGrievance = "तक्रार / चौकशी पाठवा",
         signInTitle = "महारुद्र फार्मर प्रोड्युसर कंपनी लि.",
         signInSubtitle = "डिजिटल शेअर भांडवल, शेअर प्रमाणपत्र आणि कृषी प्रकल्प गुंतवणूक मंच",
+        mobileLoginTitle = "मोबाईल नंबरद्वारे लॉगिन करा",
+        enterMobileHint = "१० अंकी मोबाईल नंबर टाका",
+        sendOtpLabel = "ओटीपी (OTP) पाठवा",
+        verifyOtpTitle = "ओटीपी पडताळणी (Verify OTP)",
+        enterOtpHint = "६ अंकी OTP टाका",
+        verifyOtpLabel = "OTP तपासा आणि लॉगिन करा",
+        resendOtpLabel = "OTP पुन्हा पाठवा",
+        changeNumberLabel = "नंबर बदला",
+        orDividerLabel = "किंवा",
         signInWithGoogle = "Google द्वारे लॉगिन करा",
         signOutLabel = "लॉगआउट"
     )
@@ -182,6 +200,15 @@ fun stringsFor(lang: AppLang): FpoStrings = when (lang) {
         submitGrievance = "Submit Inquiry / Grievance",
         signInTitle = "MAHARUDRA FARMER PRODUCER COMPANY LTD.",
         signInSubtitle = "Digital Share Capital, Share Certificates & Agri-Business Investment Portal",
+        mobileLoginTitle = "Login with Mobile Number",
+        enterMobileHint = "Enter 10-digit mobile number",
+        sendOtpLabel = "Send OTP",
+        verifyOtpTitle = "Verify OTP",
+        enterOtpHint = "Enter 6-digit OTP",
+        verifyOtpLabel = "Verify OTP & Login",
+        resendOtpLabel = "Resend OTP",
+        changeNumberLabel = "Change Number",
+        orDividerLabel = "OR",
         signInWithGoogle = "Sign in with Google",
         signOutLabel = "Sign Out"
     )

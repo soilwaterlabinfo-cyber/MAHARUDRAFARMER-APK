@@ -417,7 +417,9 @@ fun MaharudraMainShell(currentUser: FirebaseUser) {
                                     )
                                     3 -> ReportsAndProfileScreen(
                                         member = member,
-                                        userEmail = currentUser.email ?: "",
+                                        userContactLabel = currentUser.phoneNumber?.ifBlank { currentUser.email }
+                                            ?: currentUser.email ?: "",
+                                        authPhoneNumber = currentUser.phoneNumber ?: "",
                                         settings = settings,
                                         shareTransactions = shareTx,
                                         projects = projects,

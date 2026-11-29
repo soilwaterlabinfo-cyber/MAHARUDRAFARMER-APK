@@ -59,7 +59,8 @@ import com.example.ui.theme.MonoFontFamily
 @Composable
 fun ReportsAndProfileScreen(
     member: MemberProfile?,
-    userEmail: String,
+    userContactLabel: String,
+    authPhoneNumber: String,
     settings: CompanySettings,
     shareTransactions: List<ShareTransaction>,
     projects: List<AgriProject>,
@@ -73,8 +74,11 @@ fun ReportsAndProfileScreen(
     onToggleLanguage: () -> Unit,
     onSignOut: () -> Unit
 ) {
+    val defaultPhone = remember(authPhoneNumber) {
+        authPhoneNumber.filter { it.isDigit() }.takeLast(10)
+    }
     var fullName by remember(member?.fullName) { mutableStateOf(member?.fullName ?: "") }
-    var mobile by remember(member?.mobile) { mutableStateOf(member?.mobile ?: "") }
+    var mobile by remember(member?.mobile, defaultPhone) { mutableStateOf(member?.mobile?.ifBlank { defaultPhone } ?: defaultPhone) }
     var village by remember(member?.village) { mutableStateOf(member?.village ?: "") }
     var taluka by remember(member?.taluka) { mutableStateOf(member?.taluka ?: "") }
     var district by remember(member?.district) { mutableStateOf(member?.district ?: "") }
@@ -86,7 +90,7 @@ fun ReportsAndProfileScreen(
     LaunchedEffect(member) {
         if (member != null) {
             fullName = member.fullName
-            mobile = member.mobile
+            mobile = member.mobile.ifBlank { defaultPhone }
             village = member.village
             taluka = member.taluka
             district = member.district
@@ -130,7 +134,7 @@ fun ReportsAndProfileScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = userEmail.ifBlank { "Google Account" },
+                            text = userContactLabel.ifBlank { "Authenticated Member" },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
